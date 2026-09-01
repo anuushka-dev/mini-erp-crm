@@ -1,3 +1,4 @@
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import {
   UserRole,
@@ -274,7 +275,6 @@ async function main() {
         name: data.name,
         category: data.category,
         unitPrice: data.unitPrice,
-        currentStock: data.currentStock,
         minimumStock: data.minimumStock,
         warehouseId: data.warehouseId,
       },
