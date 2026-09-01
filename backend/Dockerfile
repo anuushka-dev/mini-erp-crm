@@ -29,4 +29,4 @@ COPY --from=builder /app/src/generated ./src/generated
 
 EXPOSE 10000
 
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma db seed && node dist/server.js"]
