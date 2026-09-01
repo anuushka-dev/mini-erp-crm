@@ -1,0 +1,190 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  SALES
+  WAREHOUSE
+  ACCOUNTS
+}
+
+enum CustomerType {
+  RETAIL
+  WHOLESALE
+  DISTRIBUTOR
+}
+
+enum CustomerStatus {
+  LEAD
+  ACTIVE
+  INACTIVE
+}
+
+enum StockMovementType {
+  IN
+  OUT
+}
+
+enum ChallanStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  role          UserRole
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  followUps      FollowUp[]
+  stockMovements StockMovement[]
+  challans       Challan[]
+
+  @@index([role])
+  @@map("users")
+}
+
+model Customer {
+  id            String         @id @default(cuid())
+  customerName  String         @map("customer_name")
+  mobile        String
+  email         String
+  businessName  String         @map("business_name")
+  gstNumber     String?        @map("gst_number")
+  customerType  CustomerType   @map("customer_type")
+  address       String
+  status        CustomerStatus @default(LEAD)
+  followUpDate  DateTime?      @map("follow_up_date")
+  notes         String?
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  followUps FollowUp[]
+  challans  Challan[]
+
+  @@index([customerName])
+  @@index([mobile])
+  @@index([businessName])
+  @@index([status])
+  @@index([followUpDate])
+  @@map("customers")
+}
+
+model FollowUp {
+  id           String   @id @default(cuid())
+  customerId   String   @map("customer_id")
+  followUpDate DateTime @map("follow_up_date")
+  note         String
+  createdById  String   @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  customer  Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdBy User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([customerId, followUpDate])
+  @@index([createdById, createdAt])
+  @@map("follow_ups")
+}
+
+model Warehouse {
+  id        String   @id @default(cuid())
+  name      String
+  code      String   @unique
+  address   String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  products Product[]
+
+  @@map("warehouses")
+}
+
+model Product {
+  id            String    @id @default(cuid())
+  name          String
+  sku           String    @unique
+  category      String
+  unitPrice     Decimal   @map("unit_price") @db.Decimal(12, 2)
+  currentStock  Int       @default(0) @map("current_stock")
+  minimumStock  Int       @default(0) @map("minimum_stock")
+  warehouseId   String    @map("warehouse_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  warehouse       Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  stockMovements  StockMovement[]
+  challanItems    ChallanItem[]
+
+  @@index([warehouseId])
+  @@index([category])
+  @@map("products")
+}
+
+model StockMovement {
+  id           String             @id @default(cuid())
+  productId    String             @map("product_id")
+  quantity     Int
+  movementType StockMovementType  @map("movement_type")
+  reason       String
+  createdById  String             @map("created_by")
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  createdBy User    @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([productId, createdAt])
+  @@index([createdById, createdAt])
+  @@map("stock_movements")
+}
+
+model Challan {
+  id            String        @id @default(cuid())
+  challanNumber String        @unique @map("challan_number")
+  customerId    String        @map("customer_id")
+  status        ChallanStatus @default(DRAFT)
+  totalQuantity Int           @default(0) @map("total_quantity")
+  createdById   String        @map("created_by")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  customer  Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items     ChallanItem[]
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@index([createdById, createdAt])
+  @@map("challans")
+}
+
+model ChallanItem {
+  id String @id @default(cuid())
+
+  challanId String @map("challan_id")
+  productId String @map("product_id")
+
+  productNameSnapshot String  @map("product_name_snapshot")
+  skuSnapshot         String  @map("sku_snapshot")
+  unitPriceSnapshot   Decimal @map("unit_price_snapshot") @db.Decimal(12, 2)
+
+  quantity Int
+
+  challan Challan @relation(fields: [challanId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([challanId, productId])
+  @@index([productId])
+  @@map("challan_items")
+}
