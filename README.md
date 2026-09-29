@@ -1,114 +1,167 @@
 # Mini-ERP CRM
 
-A full-stack Mini-ERP application for customer management, product management,
-inventory control, sales challans, role-based access control, and challan PDF export.
+A full-stack business application for customer management, inventory, sales challans, role-based access control, and PDF export.
 
-## Features
+## Why This Project Exists
 
-- JWT-based authentication
-- Role-based access control
-- Customer CRM
-- Customer follow-ups
+Mini-ERP demonstrates conventional software engineering outside an ML workflow: authentication, authorization, relational data modeling, transactional state changes, document generation, frontend/backend separation, containerization, and CI.
+
+## Core Features
+
+- JWT authentication
+- Backend-enforced role-based access control
+- Customer CRM and follow-ups
 - Product master management
 - Inventory and stock movements
 - Low-stock monitoring
-- Sales challan creation
-- Challan confirmation and cancellation
+- Sales challan lifecycle
 - Atomic stock deduction during challan confirmation
 - Historical product snapshots on challan items
 - Challan PDF export
 - Dockerized frontend, backend, and PostgreSQL
 - GitHub Actions CI
 
-## User Roles
+## Roles
 
-### ADMIN
+| Role | Responsibilities |
+|---|---|
+| ADMIN | Full access |
+| SALES | Customers, products, inventory, and challans within sales workflows |
+| WAREHOUSE | Products, inventory, stock movements, and challan visibility |
+| ACCOUNTS | Read-only access across business data |
 
-Full access to customers, products, inventory, and challans.
+Role restrictions are enforced by the backend. Frontend visibility reflects those permissions but is not the authorization boundary.
 
-### SALES
+## Architecture
 
-- Manage customers
-- View products
-- View inventory
-- Create, update, confirm, and cancel challans
+```text
+React + TypeScript
+        │
+        ▼
+     Axios
+        │
+        ▼
+Express + TypeScript
+        │
+ ┌──────┼───────────────┐
+ ▼      ▼               ▼
+JWT   Zod Validation   Services
+ │                         │
+ └──────────┬──────────────┘
+            ▼
+        Prisma ORM
+            │
+            ▼
+        PostgreSQL
 
-### WAREHOUSE
-
-- View customers
-- Manage products
-- Manage inventory and stock movements
-- View challans
-
-### ACCOUNTS
-
-- Read-only access to customers
-- Read-only access to products
-- Read-only access to inventory
-- Read-only access to challans
-
-Role restrictions are enforced on the backend. Frontend visibility only reflects
-those permissions.
+PDF generation happens in the backend.
+The complete application runs through Docker Compose.
+GitHub Actions builds the frontend and backend.
+```
 
 ## Tech Stack
 
-### Frontend
+**Frontend**
 
-- React
-- TypeScript
-- Vite
-- React Router
-- Axios
+React · TypeScript · Vite · React Router · Axios
 
-### Backend
+**Backend**
 
-- Node.js
-- Express
-- TypeScript
-- JWT
-- bcryptjs
-- Zod
-- PDFKit
+Node.js · Express · TypeScript · JWT · bcryptjs · Zod · PDFKit
 
-### Database
+**Database**
 
-- PostgreSQL
-- Prisma
+PostgreSQL · Prisma
 
-### Infrastructure
+**Infrastructure**
 
-- Docker
-- Docker Compose
-- Nginx
-- GitHub Actions
+Docker · Docker Compose · Nginx · GitHub Actions
+
+## Data Model
+
+The Prisma schema models core business entities including:
+
+```text
+User
+Customer
+FollowUp
+Warehouse
+Product
+StockMovement
+Challan
+ChallanItem
+```
+
+The schema uses foreign keys, indexes, unique constraints, and explicit relationships. Challan items also preserve product name, SKU, and unit-price snapshots so historical documents do not silently change when product master data changes.
+
+## Business Integrity
+
+A key workflow is challan confirmation:
+
+```text
+Create Challan
+     ↓
+Validate Items
+     ↓
+Confirm Challan
+     ↓
+Atomic Stock Deduction
+     ↓
+Persist Confirmed State
+     ↓
+Generate / Export PDF
+```
+
+This is intentionally modeled as business state management rather than a collection of CRUD screens.
+
+## CI
+
+GitHub Actions currently verifies dependency installation, Prisma generation, and production builds for both backend and frontend.
+
+The current CI pipeline is primarily a build/integration gate. Behavioral test and lint coverage can be expanded further.
+
+## Local Development
+
+The application is designed to run as a Docker Compose stack containing:
+
+```text
+Frontend
+Backend
+PostgreSQL
+```
+
+Use the repository's environment configuration and Compose files to start the stack.
 
 ## Project Structure
 
 ```text
-Mini-ERP/
-├── frontend/
-│   ├── src/
-│   │   ├── context/
-│   │   ├── layouts/
-│   │   ├── pages/
-│   │   └── services/
-│   ├── Dockerfile
-│   └── nginx.conf
-│
-├── backend/
-│   ├── src/
-│   │   ├── config/
-│   │   ├── middleware/
-│   │   ├── modules/
-│   │   ├── services/
-│   │   └── utils/
-│   ├── prisma/
-│   └── Dockerfile
-│
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-│
-├── docker-compose.yml
-├── .env
-└── README.md
+frontend/
+├── src/
+│   ├── context/
+│   ├── layouts/
+│   ├── pages/
+│   └── services/
+└── nginx.conf
+
+backend/
+├── src/
+│   ├── config/
+│   ├── middleware/
+│   ├── modules/
+│   ├── services/
+│   └── utils/
+└── prisma/
+
+.github/
+└── workflows/
+    └── ci.yml
+
+docker-compose.yml
+README.md
+```
+
+## Engineering Boundaries
+
+This project is intentionally a modular full-stack application rather than a microservice architecture. The focus is correctness, clear domain boundaries, and deployable application structure.
+
+Known areas for future hardening include broader automated behavior tests, lint gates in CI, API documentation, and production security review.
