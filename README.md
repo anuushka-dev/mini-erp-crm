@@ -1,25 +1,12 @@
 # Mini-ERP CRM
 
-A full-stack business application for customer management, inventory, sales challans, role-based access control, and PDF export.
+A sales and inventory application built with React, TypeScript, Express, Prisma and PostgreSQL. Teams can track customers, create delivery notes (challans), confirm stock movements and export PDFs.
 
-## Why This Project Exists
+[Case study](https://anushkadev.vercel.app/mini-erp-crm) · [Local setup](#local-development) · [Database schema](backend/prisma/schema.prisma) · [Confirmation logic](backend/src/modules/challans/challan.service.ts)
 
-Mini-ERP demonstrates conventional software engineering outside an ML workflow: authentication, authorization, relational data modeling, transactional state changes, document generation, frontend/backend separation, containerization, and CI.
+## What happens when two orders compete for stock?
 
-## Core Features
-
-- JWT authentication
-- Backend-enforced role-based access control
-- Customer CRM and follow-ups
-- Product master management
-- Inventory and stock movements
-- Low-stock monitoring
-- Sales challan lifecycle
-- Atomic stock deduction during challan confirmation
-- Historical product snapshots on challan items
-- Challan PDF export
-- Dockerized frontend, backend, and PostgreSQL
-- GitHub Actions CI
+Imagine two salespeople trying to ship the last unit of the same product. The backend locks the affected product rows and checks every quantity inside a serializable PostgreSQL transaction. If a line has insufficient stock, the transaction rolls back. A successful confirmation updates inventory, records the outgoing movements and marks the challan as confirmed together.
 
 ## Roles
 
@@ -34,134 +21,31 @@ Role restrictions are enforced by the backend. Frontend visibility reflects thos
 
 ## Architecture
 
-```text
-React + TypeScript
-        │
-        ▼
-     Axios
-        │
-        ▼
-Express + TypeScript
-        │
- ┌──────┼───────────────┐
- ▼      ▼               ▼
-JWT   Zod Validation   Services
- │                         │
- └──────────┬──────────────┘
-            ▼
-        Prisma ORM
-            │
-            ▼
-        PostgreSQL
+The React client sends requests through Axios. The Express API verifies JWTs, checks role permissions and validates payloads with Zod. Prisma handles the PostgreSQL transactions. PDFKit generates delivery notes from saved item details, so a later price change does not alter a confirmed order.
 
-PDF generation happens in the backend.
-The complete application runs through Docker Compose.
-GitHub Actions builds the frontend and backend.
+| Workflow | Records |
+| --- | --- |
+| Customer management | Customers and follow-ups |
+| Stock control | Products, inventory movements and low-stock indicators |
+| Sales | Draft and confirmed challans, item snapshots and PDF exports |
+
+## Local development
+
+Use Docker Compose v2 on a trusted development machine. The [Compose file](docker-compose.yml) runs PostgreSQL, the API and a static React build. It publishes ports on the host and loads sample users. Keep the demo off public networks.
+
+1. Copy [.env.example](.env.example) to `.env` in the project root.
+2. Set `POSTGRES_PASSWORD` and `JWT_SECRET` to separate random hexadecimal values. For example, run `openssl rand -hex 32` twice. Compose builds the internal database URL using the service name `postgres`.
+3. Run the following from the project root.
+
+```sh
+docker compose config --quiet
+docker compose up --build
 ```
 
-## Tech Stack
+The backend applies migrations and runs the [seed script](backend/prisma/seed.ts) on startup. Wait for the [health endpoint](http://localhost:5000/api/health) to return success, then open [the web client](http://localhost:5173). The frontend expects the API at `http://localhost:5000/api` by default.
 
-**Frontend**
+To try the workflow, sign in with a local seed account, select a customer, create a draft challan and confirm it. Compare the stock history with the quantities on the exported PDF. Run `docker compose down` to stop the stack and retain the database volume.
 
-React · TypeScript · Vite · React Router · Axios
+## Verification
 
-**Backend**
-
-Node.js · Express · TypeScript · JWT · bcryptjs · Zod · PDFKit
-
-**Database**
-
-PostgreSQL · Prisma
-
-**Infrastructure**
-
-Docker · Docker Compose · Nginx · GitHub Actions
-
-## Data Model
-
-The Prisma schema models core business entities including:
-
-```text
-User
-Customer
-FollowUp
-Warehouse
-Product
-StockMovement
-Challan
-ChallanItem
-```
-
-The schema uses foreign keys, indexes, unique constraints, and explicit relationships. Challan items also preserve product name, SKU, and unit-price snapshots so historical documents do not silently change when product master data changes.
-
-## Business Integrity
-
-A key workflow is challan confirmation:
-
-```text
-Create Challan
-     ↓
-Validate Items
-     ↓
-Confirm Challan
-     ↓
-Atomic Stock Deduction
-     ↓
-Persist Confirmed State
-     ↓
-Generate / Export PDF
-```
-
-This is intentionally modeled as business state management rather than a collection of CRUD screens.
-
-## CI
-
-GitHub Actions currently verifies dependency installation, Prisma generation, and production builds for both backend and frontend.
-
-The current CI pipeline is primarily a build/integration gate. Behavioral test and lint coverage can be expanded further.
-
-## Local Development
-
-The application is designed to run as a Docker Compose stack containing:
-
-```text
-Frontend
-Backend
-PostgreSQL
-```
-
-Use the repository's environment configuration and Compose files to start the stack.
-
-## Project Structure
-
-```text
-frontend/
-├── src/
-│   ├── context/
-│   ├── layouts/
-│   ├── pages/
-│   └── services/
-└── nginx.conf
-
-backend/
-├── src/
-│   ├── config/
-│   ├── middleware/
-│   ├── modules/
-│   ├── services/
-│   └── utils/
-└── prisma/
-
-.github/
-└── workflows/
-    └── ci.yml
-
-docker-compose.yml
-README.md
-```
-
-## Engineering Boundaries
-
-This project is intentionally a modular full-stack application rather than a microservice architecture. The focus is correctness, clear domain boundaries, and deployable application structure.
-
-Known areas for future hardening include broader automated behavior tests, lint gates in CI, API documentation, and production security review.
+[GitHub Actions](.github/workflows/ci.yml) installs dependencies, generates the Prisma client and builds both applications. The build checks do not exercise concurrent orders. A useful integration test would submit two challans against the last unit of stock and verify that only one order can be confirmed.
