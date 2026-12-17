@@ -4,6 +4,18 @@ A sales and inventory application built with React, TypeScript, Express, Prisma 
 
 [Case study](https://anushkadev.vercel.app/mini-erp-crm) · [Local setup](#local-development) · [Database schema](backend/prisma/schema.prisma) · [Confirmation logic](backend/src/modules/challans/challan.service.ts)
 
+## Run in GitHub Codespaces
+
+[Open Mini-ERP CRM in Codespaces](https://codespaces.new/anuushka-dev/mini-erp-crm). Choose `main`, click **Create codespace**, then open **Terminal → New Terminal** and run this from the repository root.
+
+```sh
+bash .devcontainer/run.sh
+```
+
+When the server is ready, open **Ports → 5173 → Open in Browser**. Wait for the API to finish migrations and seeding. Open `/api/health` on the same forwarded address to check the connection, then return to the sign-in page. Use the sample account from [the seed script](backend/prisma/seed.ts) with test data only. The launcher generates local secrets in an ignored `.env` on first run and preserves any existing file. Keep all ports private. Use `docker compose down` after stopping to remove the containers and retain the data volume.
+
+Press **Ctrl+C** to stop the server. Save your changes and [stop the codespace](https://github.com/codespaces) to end compute usage.
+
 ## What happens when two orders compete for stock?
 
 Imagine two salespeople trying to ship the last unit of the same product. The backend locks the affected product rows and checks every quantity inside a serializable PostgreSQL transaction. If a line has insufficient stock, the transaction rolls back. A successful confirmation updates inventory, records the outgoing movements and marks the challan as confirmed together.
@@ -42,7 +54,7 @@ docker compose config --quiet
 docker compose up --build
 ```
 
-The backend applies migrations and runs the [seed script](backend/prisma/seed.ts) on startup. Wait for the [health endpoint](http://localhost:5000/api/health) to return success, then open [the web client](http://localhost:5173). The frontend expects the API at `http://localhost:5000/api` by default.
+The backend applies migrations and runs the [seed script](backend/prisma/seed.ts) on startup. Wait for the [health endpoint](http://localhost:5000/api/health) to return success, then open [the web client](http://localhost:5173). Nginx forwards `/api/` to the backend inside Compose. The standalone Vite client defaults to `http://localhost:5000/api`.
 
 To try the workflow, sign in with a local seed account, select a customer, create a draft challan and confirm it. Compare the stock history with the quantities on the exported PDF. Run `docker compose down` to stop the stack and retain the database volume.
 
