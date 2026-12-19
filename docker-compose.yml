@@ -47,6 +47,14 @@ services:
       postgres:
         condition: service_healthy
 
+    # The API starts listening only after Prisma finishes migrations and seeding.
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/api/health"]
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 12
+
   frontend:
     build:
       context: ./frontend
@@ -59,7 +67,8 @@ services:
       - "127.0.0.1:5173:80"
 
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   postgres_data:

@@ -6,7 +6,9 @@ A sales and inventory application built with React, TypeScript, Express, Prisma 
 
 ## Run in GitHub Codespaces
 
-[Open Mini-ERP CRM in Codespaces](https://codespaces.new/anuushka-dev/mini-erp-crm). Choose `main` and select **Automatic demo** under **Dev container configuration**. Click **Create codespace**. Setup starts the project and checks that it responds. Open `.devcontainer/demo/startup.log` to see progress and look for `Ready`. Keep ports private.
+[Open Mini-ERP CRM in Codespaces](https://codespaces.new/anuushka-dev/mini-erp-crm). Choose `main` and select **Automatic demo** under **Dev container configuration**. Click **Create codespace**. Keep ports private.
+
+Open `.devcontainer/demo/startup.log` and look for `Ready at http://127.0.0.1:5173/api/health`. The API applies database migrations and loads sample data before the web client starts. The launcher checks the API directly and through the web client. If startup stops before the ready message, run `docker compose ps` and `docker compose logs --tail=40 backend` in the terminal.
 
 For manual startup, use the default configuration and run this in **Terminal → New Terminal** from the repository root.
 
@@ -14,7 +16,7 @@ For manual startup, use the default configuration and run this in **Terminal →
 bash .devcontainer/run.sh
 ```
 
-When the server is ready, open **Ports → 5173 → Open in Browser**. Wait for the API to finish migrations and seeding. Open `/api/health` on the same forwarded address to check the connection, then return to the sign-in page. Use the sample account from [the seed script](backend/prisma/seed.ts) with test data only. The launcher generates local secrets in an ignored `.env` on first run and preserves any existing file. Keep all ports private. Use `docker compose down` after stopping to remove the containers and retain the data volume.
+When the server is ready, open **Ports → 5173 → Open in Browser**. Open `/api/health` on the same forwarded address to check the connection, then return to the sign-in page. Use the sample account from [the seed script](backend/prisma/seed.ts) with test data only. The launcher generates local secrets in an ignored `.env` on first run and preserves any existing file. Use `docker compose down` after stopping to remove the containers and retain the data volume.
 
 For manual runs, press **Ctrl+C** to stop the server. For either mode, save your changes and [stop the codespace](https://github.com/codespaces) to end compute usage. The automatic demo starts again when you resume the codespace.
 
